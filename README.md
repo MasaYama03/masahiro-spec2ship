@@ -1,5 +1,5 @@
 # The Product
-Please refer to the product specification in /assessment/specs for initial product specification
+Change specs for this repository live in /assessment/specs. Each pull request links one; see /assessment/specs/README.md.
 
 # The Platform
 
