@@ -91,7 +91,10 @@ Every defect below was found by the net (or by reading, and then locked by a fai
 | AUD-04 confidence | b7332cd | Model says high on one probe, stored as high | 280284e | Confidence derived from the coverage row |
 | AUD-02 tenant isolation | b7332cd, 189ffa0 | Other organisation got 200 / 201 instead of 404; request with no organisation saw rows | 6ef0dac, 9f8cdc8 | Lookups go through the session's tenant; the tenant context is always set |
 | AUD-01 login organisation | faceb7e | An admin of one organisation received a token for another | 4f1e452 | Organisation read from the user record; header ignored |
+| AUD-04b unreadable level stored as L1; AUD-07 overrides lost on a repeated run | fa61f5a | Level `unknown` was accepted and stored as 1; a repeated run deleted the override; a failure midway left no skills | 84365ad | Levels parsed strictly; one transaction; skills updated in place so overrides survive |
 | AUD-08 discovered skills card | e0f0ce8 | Level printed as `2`; medium confidence called confirmed | 9dd2eb6 (PR #1) | Level label and honest confidence label |
+
+The AUD-04b and AUD-07 rows were first rated P2 and re-rated P1 during the release review, after rereading the brief's rule that any data-integrity issue is at least P1. Red is `fa61f5a`, green is `84365ad`.
 
 Two details worth saying out loud:
 
