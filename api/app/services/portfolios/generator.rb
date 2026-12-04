@@ -147,8 +147,27 @@ module Portfolios
       }
     end
 
+    # Confidence is derived from interview coverage, never taken from the model's
+    # own claim: high needs 3+ probes and a covered state, medium 2 probes or a
+    # partial state, anything else (including no coverage row) is low.
+    def confidence_for(skill_data)
+      map = find_coverage_map(skill_data)
+      return 'low' unless map
+      return 'high' if map.probe_count >= 3 && map.state == 'covered'
+      return 'medium' if map.probe_count == 2 || map.state == 'partial'
+
+      'low'
+    end
+
+    def find_coverage_map(skill_data)
+      by_id = skill_data['skill_id'].present? && @coverage_maps.find { |m| m.skill_id == skill_data['skill_id'] }
+      by_id || @coverage_maps.find { |m| m.skill_label.casecmp?(skill_data['skill_label'].to_s) }
+    end
+
     def save_skills(portfolio, response)
       data = response.is_a?(Hash) ? response : JSON.parse(response)
+
+      @coverage_maps = @session.coverage_maps.to_a
 
       # Destroy existing skills (idempotent regeneration)
       portfolio.portfolio_skills.destroy_all
@@ -159,7 +178,7 @@ module Portfolios
           skill_label:        skill_data['skill_label'],
           is_discovered:      false,
           ai_level:           skill_data['level'].to_i.clamp(1, 5),
-          ai_confidence:      skill_data['confidence'],
+          ai_confidence:      confidence_for(skill_data),
           evidence:           Array(skill_data['evidence']).first(3),
           competency_summary: skill_data['competency_summary']
         )
@@ -171,7 +190,7 @@ module Portfolios
           skill_label:        skill_data['skill_label'],
           is_discovered:      true,
           ai_level:           skill_data['level'].to_i.clamp(1, 5),
-          ai_confidence:      skill_data['confidence'],
+          ai_confidence:      confidence_for(skill_data),
           evidence:           Array(skill_data['evidence']).first(3),
           competency_summary: skill_data['competency_summary']
         )

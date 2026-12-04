@@ -34,4 +34,18 @@ RSpec.describe Portfolios::Generator do
 
     expect(portfolio.portfolio_skills.find_by!(skill_label: 'Ruby').ai_confidence).to eq('high')
   end
+
+  it 'stores medium confidence for a partially covered skill' do
+    CoverageMap.create!(session: session, skill_label: 'Ruby', is_discovered: true, state: 'partial', probe_count: 1)
+
+    portfolio = generate_with(model_answer('Ruby', 'high'))
+
+    expect(portfolio.portfolio_skills.find_by!(skill_label: 'Ruby').ai_confidence).to eq('medium')
+  end
+
+  it 'stores low confidence when the skill has no coverage record' do
+    portfolio = generate_with(model_answer('Ruby', 'high'))
+
+    expect(portfolio.portfolio_skills.find_by!(skill_label: 'Ruby').ai_confidence).to eq('low')
+  end
 end
