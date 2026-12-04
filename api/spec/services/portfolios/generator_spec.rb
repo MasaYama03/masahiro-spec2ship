@@ -48,4 +48,48 @@ RSpec.describe Portfolios::Generator do
 
     expect(portfolio.portfolio_skills.find_by!(skill_label: 'Ruby').ai_confidence).to eq('low')
   end
+
+  describe 'saving' do
+    let(:data) { create_dataset(org) }
+
+    def regenerate(answer)
+      client = instance_double(Gemini::HttpClient, generate_content: answer)
+      described_class.new(session: data.session, gemini_client: client).call
+    end
+
+    def answer_with(*skills)
+      { 'configured_skills' => [], 'discovered_skills' => skills.map { |label, level| skill_entry(label, level) } }
+    end
+
+    def skill_entry(label, level)
+      { 'skill_label' => label, 'level' => level, 'confidence' => 'high', 'evidence' => [], 'competency_summary' => 'x' }
+    end
+
+    it 'keeps an assessor override when the same skill is generated again' do
+      override = AssessorOverride.create!(portfolio_skill: data.skill, ai_level: 3, override_level: 2, overridden_by: 1)
+
+      regenerate(answer_with(['Ruby', 3]))
+
+      expect(AssessorOverride.exists?(override.id)).to be(true)
+    end
+
+    it 'refuses a level it cannot read instead of storing level 1' do
+      expect { regenerate(answer_with(['Go', 'unknown'])) }.to raise_error(ArgumentError, /Go/)
+
+      expect(data.portfolio.reload.generation_status).to eq('failed')
+      expect(data.portfolio.portfolio_skills.where(skill_label: 'Go')).to be_empty
+    end
+
+    it 'keeps the earlier skills when saving fails halfway' do
+      expect { regenerate(answer_with(['Ruby', 4], ['Go', 'unknown'])) }.to raise_error(ArgumentError)
+
+      expect(data.portfolio.portfolio_skills.find_by(skill_label: 'Ruby').ai_level).to eq(3)
+    end
+
+    it 'reads a level written as text like L4' do
+      regenerate(answer_with(['Ruby', 'L4']))
+
+      expect(data.portfolio.portfolio_skills.find_by!(skill_label: 'Ruby').ai_level).to eq(4)
+    end
+  end
 end
