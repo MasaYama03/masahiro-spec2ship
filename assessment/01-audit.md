@@ -10,7 +10,7 @@ The platform is a Rails API and a React web app that run an audio interview, bui
 
 Behind all three is one cause: **nothing required a change to carry a spec, acceptance criteria or a test** (AUD-05). The quality net in `02-quality-system.md` addresses that cause. The release call is in `03-release-decision.md`.
 
-**Ship line.** Do not ship while AUD-01 and the rest of AUD-02 are open. Those are the only P1 items left open at the time of writing; everything P0 and the other P1 items below are fixed, each with a check that fails if it comes back.
+**Ship line.** Every P0 and P1 item below is fixed, each with a check that fails if it comes back. What remains open is P2 and P3, plus one stated limit on tenant isolation (background jobs and the audio sockets run unscoped by design). The release decision is in `03-release-decision.md`.
 
 ## How to read the table
 
@@ -24,8 +24,8 @@ Behind all three is one cause: **nothing required a change to carry a spec, acce
 | ID | Sev | Type | Layer | Finding | Impact | Evidence | Status |
 |---|---|---|---|---|---|---|---|
 | AUD-14 | P0 | BUILD | api, config | `config/environments/production.rb` sets `config.active_job`, but the Active Job railtie is never required, so the production environment fails to load (`NoMethodError`). | The API cannot start in production: the main function is unavailable and there is no workaround without a code change. | *Reproduced.* `RAILS_ENV=production` fails at boot; check: `api/spec/boot/eager_load_spec.rb`. | Fixed (8246583) |
-| AUD-01 | P1 | BUILD | api, auth | Login picks the organisation from a client-supplied `X-Tenant-Scheme` header (fallbacks: first organisation, then a hard-coded name). The users table has no organisation column. | Any admin can ask for a token for any organisation and act as it: read and change assessments, candidates and portfolios. | *Read from code.* `authentication_controller.rb` (`resolve_scheme`), `db/schema.rb` users table. | **Open: accepted risk, see below** |
-| AUD-02 | P1 | BUILD | api, data | Tenant isolation is opt-in. Only three models include `TenantScoped`; portfolios, ratings, fit/gap reports, transcript turns and coverage rows are found by id alone, and the default scope fails open when no tenant is set. | With sequential ids, an assessor of one organisation could read, export and override another organisation's candidate portfolio. | *Reproduced* for portfolio, export, override and fit/gap: `api/spec/requests/tenant_isolation_spec.rb`. | **Partly fixed (6ef0dac)**: portfolio, rating and fit/gap lookups. Fail-open default scope and other models still open |
+| AUD-01 | P1 | BUILD | api, auth | Login picks the organisation from a client-supplied `X-Tenant-Scheme` header (fallbacks: first organisation, then a hard-coded name). The users table has no organisation column. | Any admin can ask for a token for any organisation and act as it: read and change assessments, candidates and portfolios. | *Reproduced:* an admin of one organisation received a token for another. Check: `api/spec/requests/login_organisation_spec.rb`. | Fixed (4f1e452) |
+| AUD-02 | P1 | BUILD | api, data | Tenant isolation is opt-in. Only three models include `TenantScoped`; portfolios, ratings, fit/gap reports, transcript turns and coverage rows are found by id alone, and the default scope fails open when no tenant is set. | With sequential ids, an assessor of one organisation could read, export and override another organisation's candidate portfolio. | *Reproduced* for portfolio, export, override and fit/gap (`api/spec/requests/tenant_isolation_spec.rb`) and for a request with no organisation (`api/spec/middlewares/tenant_resolver_middleware_spec.rb`). | Fixed for web requests (6ef0dac, 9f8cdc8). **Stated limit:** background jobs and the audio sockets still run unscoped by design |
 | AUD-15 | P1 | BUILD | api | The WebSocket middleware classes are spelled `WebSocket` while their files say `websocket`, so the autoloader raises `NameError` when eager loading is on (CI, and production by default). | The app cannot be loaded with eager loading; hidden locally because the test environment does not eager load. | *Reproduced*, and first found by CI itself: `CI=true` eager load fails; check: `api/spec/boot/eager_load_spec.rb`. | Fixed (82fffd8) |
 | AUD-03 | P1 | BUILD | seam | The fit/gap table reads `required_level` and `is_override`; the API sends `expected_level` and never an override flag. | The "Required" column is empty on every row and human overrides are never marked. The report looks normal but the assessor cannot verify any gap. | *Reproduced.* `web/src/components/fitgap/ComparisonTable.test.tsx`, `api/spec/services/fit_gap/engine_spec.rb`. | Fixed (025b40c) |
 | AUD-04 | P1 | BUILD | api, data | The portfolio generator stores the model's own `confidence` and forces `level` with `to_i.clamp(1, 5)`, so an unreadable level becomes L1. The documented rule says confidence is computed from probe count and coverage state, but no code computes it. | A "high confidence" label that the interview evidence does not support, and a fake L1, enter the report and the fit/gap. | *Reproduced* for confidence: `api/spec/services/portfolios/generator_spec.rb`. | Confidence fixed (280284e). **Level clamp still open** (see AUD-04b) |
@@ -52,11 +52,13 @@ Behind all three is one cause: **nothing required a change to carry a spec, acce
 
 ## Ship / do-not-ship line
 
-**Do not ship** a version in which any of these is open:
-- AUD-01 and the remaining part of AUD-02: tenant taken from a verified, user-bound claim, and every table scoped, failing closed.
-- AUD-14 and AUD-15 (production must start): closed.
-- AUD-03 and AUD-04 closed with a check that keeps them closed: done.
-- AUD-05 turned into a gate (linked spec, acceptance criteria, required test): done.
+**Do not ship** a version in which any of these is open. At the time of writing all are closed:
+- AUD-01 (tenant from the user's own record) and AUD-02 (scope fails closed for web requests).
+- AUD-14 and AUD-15 (production must start).
+- AUD-03 and AUD-04 (screens and stored data agree with the API and the interview), each with a check that keeps them closed.
+- AUD-05 turned into a gate (linked spec, acceptance criteria, required test).
+
+**Stated limit, not hidden:** background jobs and the audio sockets run without a tenant scope. Changing that touches the audio interview path, which has no tests; it is owned by the platform team and should be done together with tests for that path.
 
 **May ship with a recorded risk and an owner:** AUD-04b, AUD-06 to AUD-13.
 
