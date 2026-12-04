@@ -45,11 +45,13 @@ module FitGap
 
         if portfolio_skill
           candidate_level  = portfolio_skill[:effective_level]
+          overridden       = portfolio_skill[:overridden]
           expected_level   = vacancy_skill.expected_level
           delta            = candidate_level - expected_level
           result           = delta == 0 ? 'match' : (delta > 0 ? 'exceed' : 'gap')
         else
           candidate_level = nil
+          overridden      = false
           expected_level  = vacancy_skill.expected_level
           delta           = nil
           result          = 'not_assessed'
@@ -62,6 +64,7 @@ module FitGap
           expected_level:  expected_level,
           result:          result,
           delta:           delta,
+          is_override:     overridden,
           confidence:      portfolio_skill&.dig(:confidence)
         }
       end
