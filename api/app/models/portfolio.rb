@@ -9,6 +9,9 @@ class Portfolio < ApplicationRecord
 
   validates :generation_status, inclusion: { in: GENERATION_STATUSES }
 
+  # Session carries the tenant scope, so joining it limits portfolios to the
+  # current organisation.
+  scope :in_tenant,   -> { joins(:session) }
   scope :complete,    -> { where(generation_status: 'complete') }
   scope :failed,      -> { where(generation_status: 'failed') }
   scope :generating,  -> { where(generation_status: 'generating') }

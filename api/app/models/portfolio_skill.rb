@@ -4,6 +4,8 @@ class PortfolioSkill < ApplicationRecord
   CONFIDENCE_LEVELS = %w[high medium low].freeze
 
   belongs_to :portfolio
+  scope :in_tenant, -> { joins(portfolio: :session) }
+
   has_one :assessor_override, dependent: :destroy
 
   validates :skill_label, presence: true
