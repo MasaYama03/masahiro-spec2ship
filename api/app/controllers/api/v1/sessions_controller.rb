@@ -124,7 +124,11 @@ module Api
         # No coverage re-check here. The backend WS already verified all_covered
         # before sending preparing_to_end. Re-checking here caused false negatives
         # (timing gap between WS detection and HTTP call) that stalled auto-end.
-        Sessions::EndHandler.new(session).call(reason: 'all_covered')
+        # No organisation is resolved on this public call, so run inside the
+        # session's own tenant.
+        Current.using(tenant_id: session.tenant_id) do
+          Sessions::EndHandler.new(session).call(reason: 'all_covered')
+        end
         json_response(ended: true, message: "Session ended")
       end
 

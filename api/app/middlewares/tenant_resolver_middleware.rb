@@ -11,8 +11,9 @@
 #   2. X-Tenant-Scheme request header (for non-JWT requests / candidate flows)
 #   3. Referer host (fallback, same as core-api HostService approach)
 #
-# If no tenant can be resolved, the request continues with no tenant set.
-# Individual controllers can enforce tenant presence via before_action.
+# If no tenant can be resolved, the request continues with a tenant context that
+# matches nothing, so scoped queries return no rows. Controllers also enforce
+# tenant presence via before_action.
 class TenantResolverMiddleware < ApplicationMiddleware
   def call(env)
     request = ActionDispatch::Request.new(env)
@@ -20,10 +21,10 @@ class TenantResolverMiddleware < ApplicationMiddleware
     scheme = resolve_scheme(request)
     organization = find_organization(scheme)
 
-    if organization
-      Current.organization = organization
-      Current.tenant_id    = organization.id
-    end
+    Current.organization = organization if organization
+    # Always set, even when nothing resolved: a web request without an
+    # organisation then matches no tenant rows instead of every organisation's.
+    Current.tenant_id = organization&.id
 
     super
   end
