@@ -74,6 +74,10 @@ jobs:
         working-directory: web
         run: npm ci
 
+      - name: Unit and component tests
+        working-directory: web
+        run: npm test
+
       - name: Type-check and build
         working-directory: web
         run: npm run build
