@@ -164,37 +164,60 @@ module Portfolios
       by_id || @coverage_maps.find { |m| m.skill_label.casecmp?(skill_data['skill_label'].to_s) }
     end
 
+    LEVEL_PATTERN = /\A\s*L?([1-5])\s*\z/i
+
     def save_skills(portfolio, response)
       data = response.is_a?(Hash) ? response : JSON.parse(response)
-
       @coverage_maps = @session.coverage_maps.to_a
 
-      # Destroy existing skills (idempotent regeneration)
-      portfolio.portfolio_skills.destroy_all
+      # One transaction: a failure leaves the earlier skills in place instead of
+      # an empty portfolio.
+      ActiveRecord::Base.transaction do
+        existing = portfolio.portfolio_skills.index_by { |s| skill_key(s.skill_label) }
+        kept = []
 
-      (data['configured_skills'] || []).each do |skill_data|
-        portfolio.portfolio_skills.create!(
-          skill_id:           skill_data['skill_id'],
-          skill_label:        skill_data['skill_label'],
-          is_discovered:      false,
-          ai_level:           skill_data['level'].to_i.clamp(1, 5),
-          ai_confidence:      confidence_for(skill_data),
-          evidence:           Array(skill_data['evidence']).first(3),
-          competency_summary: skill_data['competency_summary']
-        )
-      end
+        [[data['configured_skills'], false], [data['discovered_skills'], true]].each do |entries, discovered|
+          Array(entries).each do |skill_data|
+            kept << save_skill(portfolio, existing, skill_data, discovered)
+          end
+        end
 
-      (data['discovered_skills'] || []).each do |skill_data|
-        portfolio.portfolio_skills.create!(
-          skill_id:           nil,
-          skill_label:        skill_data['skill_label'],
-          is_discovered:      true,
-          ai_level:           skill_data['level'].to_i.clamp(1, 5),
-          ai_confidence:      confidence_for(skill_data),
-          evidence:           Array(skill_data['evidence']).first(3),
-          competency_summary: skill_data['competency_summary']
-        )
+        # Only skills the model no longer returns are removed; the others keep
+        # their record, and with it any assessor override.
+        portfolio.portfolio_skills.where.not(id: kept.map(&:id)).destroy_all
       end
+    end
+
+    def save_skill(portfolio, existing, skill_data, discovered)
+      attributes = {
+        skill_id:           discovered ? nil : skill_data['skill_id'],
+        skill_label:        skill_data['skill_label'],
+        is_discovered:      discovered,
+        ai_level:           parse_level(skill_data),
+        ai_confidence:      confidence_for(skill_data),
+        evidence:           Array(skill_data['evidence']).first(3),
+        competency_summary: skill_data['competency_summary']
+      }
+
+      record = existing[skill_key(skill_data['skill_label'])]
+      if record
+        record.update!(attributes)
+        record
+      else
+        portfolio.portfolio_skills.create!(attributes)
+      end
+    end
+
+    # A level that cannot be read is an error, not a silent level 1.
+    def parse_level(skill_data)
+      match = LEVEL_PATTERN.match(skill_data['level'].to_s)
+      raise ArgumentError, "Unreadable level #{skill_data['level'].inspect} for skill #{skill_data['skill_label'].inspect}" unless match
+
+      match[1].to_i
+    end
+
+    def skill_key(label)
+      label.to_s.strip.downcase
     end
   end
 end
