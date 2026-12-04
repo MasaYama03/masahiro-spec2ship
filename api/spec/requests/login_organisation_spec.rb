@@ -8,6 +8,9 @@ RSpec.describe 'Login organisation', type: :request do
   let(:org_b) { create_org('org-b') }
   let(:password) { 'a-test-password-1' }
 
+  # Login is rate limited per address in Redis; start each example with a clean count.
+  before { Rack::Attack.reset! }
+
   def make_user(tenant)
     User.create!(email: "admin-#{SecureRandom.hex(3)}@example.test", password: password, role: 'admin', tenant_id: tenant&.id)
   end

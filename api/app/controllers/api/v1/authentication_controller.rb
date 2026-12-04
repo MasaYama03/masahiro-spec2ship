@@ -13,19 +13,22 @@ module Api
 
         return json_error('Invalid email or password', :unauthorized) unless user.role == 'admin'
 
-        scheme = resolve_scheme
-        token  = JsonWebToken.encode({ user_id: user.id, role: user.role, scheme: })
+        scheme = organisation_scheme_for(user)
+        return json_error('Invalid email or password', :unauthorized) unless scheme
+
+        token = JsonWebToken.encode({ user_id: user.id, role: user.role, scheme: })
 
         json_response({ token:, user: { id: user.id, email: user.email, role: user.role } })
       end
 
       private
 
-      def resolve_scheme
-        request.headers['X-Tenant-Scheme'].presence ||
-          ActiveRecord::Base.connection.select_value(
-            'SELECT scheme FROM organizations LIMIT 1'
-          ) || 'test-corp'
+      # The organisation comes from the user's own record, never from a header
+      # the client sends. A user without an organisation cannot log in.
+      def organisation_scheme_for(user)
+        return if user.tenant_id.blank?
+
+        Organization.find_by(id: user.tenant_id)&.scheme
       end
     end
   end
