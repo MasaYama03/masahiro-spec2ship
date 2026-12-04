@@ -18,7 +18,6 @@ class CoverageAnalyzerWorker
     # Pass the IDs of maps just updated this run so we never auto-advance a
     # skill that was touched in the same job (it isn't stale yet).
     updated_ids = result[:skill_updates].filter_map { |u| u[:coverage_map_id] }
-    advance_stale_partials(session, exclude_ids: updated_ids)
 
     publish_coverage_update(session)
     # Session-end detection removed from worker (H1 fix) — the middleware owns
