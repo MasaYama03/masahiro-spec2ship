@@ -254,7 +254,11 @@ class AudioWebSocketMiddleware
 
       # Safety net: if AI said closing words, set coverage_pending and schedule a 15s fallback
       # finalizer in case on_model_turn_complete never fires (Gemini sometimes skips turnComplete).
-      if !state.ending_scheduled && ai_closing_detected?(text)
+      if !state.ending_scheduled && ai_closing_detected?(text) && !closing_expected?(state)
+        # A closing phrase alone must not end the interview: the model can say "good luck" or "thank you
+        # for your time" mid-conversation, which would cut it short and label it all_covered (AUD-21).
+        Rails.logger.warn("[AudioWS] Closing phrase ignored: no closing signal was sent (session=#{session.id})")
+      elsif !state.ending_scheduled && ai_closing_detected?(text)
         unless state.coverage_pending
           Rails.logger.warn("[AudioWS] AI closed without system signal — forcing coverage_pending (session=#{session.id})")
           state.coverage_pending = true
@@ -747,6 +751,13 @@ class AudioWebSocketMiddleware
     'sesi wawancara ini telah selesai',
     'wawancara kita sudah selesai'
   ].freeze
+
+  # True once the system has asked the model to close: all skills covered, a wrap-up injected,
+  # or a time warning of one minute or less (or the ceiling) sent.
+  def closing_expected?(state)
+    state.coverage_pending || state.wrap_up_injected ||
+      state.sent_time_warnings.include?(:warn_60) || state.sent_time_warnings.include?(:ceiling)
+  end
 
   def ai_closing_detected?(text)
     downcased = text.downcase

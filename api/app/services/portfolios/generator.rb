@@ -153,6 +153,7 @@ module Portfolios
     def confidence_for(skill_data)
       map = find_coverage_map(skill_data)
       return 'low' unless map
+      return 'medium' if map.auto_advanced && map.state == 'covered' # promoted without anyone judging the evidence
       return 'high' if map.probe_count >= 3 && map.state == 'covered'
       return 'medium' if map.probe_count == 2 || map.state == 'partial'
 

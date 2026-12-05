@@ -43,7 +43,8 @@ class CoverageAnalyzerWorker
              &.update!(
                state:       update[:new_state],
                probe_count: update[:new_probe_count],
-               last_signal: update[:last_signal]
+               last_signal: update[:last_signal],
+               auto_advanced: false # the analyzer judged it, so any earlier promotion no longer applies
              )
     end
   end
@@ -95,7 +96,9 @@ class CoverageAnalyzerWorker
     scope = scope.where.not(id: exclude_ids) if exclude_ids.any?
 
     scope.each do |map|
-      map.update!(state: 'covered', last_signal: 'Auto-advanced: outside context window with sufficient probes')
+      # Flagged so reports do not present an unjudged skill as high confidence (AUD-06).
+      map.update!(state: 'covered', auto_advanced: true,
+                  last_signal: 'Auto-advanced: outside context window with sufficient probes')
       Rails.logger.info("[N7] Auto-advanced #{map.skill_label} to covered (probe_count=#{map.probe_count})")
     end
   end

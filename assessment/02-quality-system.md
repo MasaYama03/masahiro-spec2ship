@@ -93,6 +93,8 @@ Every defect below was found by the net (or by reading, and then locked by a fai
 | AUD-01 login organisation | faceb7e | An admin of one organisation received a token for another | 4f1e452 | Organisation read from the user record; header ignored |
 | AUD-04b unreadable level stored as L1; AUD-07 overrides lost on a repeated run | fa61f5a | Level `unknown` was accepted and stored as 1; a repeated run deleted the override; a failure midway left no skills | 84365ad | Levels parsed strictly; one transaction; skills updated in place so overrides survive |
 | AUD-18 transcript turn lost on a failed save | 801ac3f | Save reported nothing on failure; the coverage analysis was queued for a turn that did not exist; the browser was not told | 8033b14 | Retry three times, then log, skip the analysis and send `transcript_save_failed` |
+| AUD-06 skill promoted to covered without judgement | aafc3c1 | Promoted skill not flagged; portfolio reported high confidence for it | f498fd6 | Flag `auto_advanced`, cleared when the analyzer judges the skill; at most medium confidence while flagged |
+| AUD-21 interview ended early by a closing phrase | f193cfd | A closing phrase before any closing signal scheduled the end as all covered | d1f6149 | A closing phrase is trusted only after the system asked the model to close |
 | AUD-08 discovered skills card | e0f0ce8 | Level printed as `2`; medium confidence called confirmed | 9dd2eb6 (PR #1) | Level label and honest confidence label |
 
 The AUD-04b and AUD-07 rows were first rated P2 and re-rated P1 during the release review, after rereading the brief's rule that any data-integrity issue is at least P1. Red is `fa61f5a`, green is `84365ad`.
