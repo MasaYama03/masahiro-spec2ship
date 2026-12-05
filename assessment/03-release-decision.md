@@ -32,7 +32,7 @@ Open and not blocking: AUD-08 to AUD-13, AUD-20, AUD-23 and AUD-24 (P2 and P3).
 
 | Risk | Why it is accepted |
 |---|---|
-| The audio path was read, not run. I read the socket middleware, the coverage socket and the Gemini client in full, but nothing ran with real audio or a real model, so echo handling, timing and reconnection are not proven | The static read found defects: AUD-21, AUD-22 and AUD-19 (all P1, fixed) and AUD-23 (P2, open). Running it needs a real model and audio, which this exercise does not have |
+| The audio path was read, not run. I read the socket middleware, the coverage socket and the Gemini client in full, but nothing ran with real audio or a real model, so echo handling, timing and reconnection are not proven | The full static read found AUD-21 and AUD-22 (both P1, fixed) and AUD-23 (P2, open). AUD-19 (P1, fixed) came from the earlier partial read. Running it needs a real model and audio, which this exercise does not have |
 | Background jobs and the audio sockets run without a tenant scope | By design. Each works from a session id it already holds. Changing it touches the audio path, which has few tests |
 | AUD-23 is open | It needs a rare condition (a corrupt message reaching a callback) and is not seen in a normal interview |
 | The registry that lets a new connection replace the old one lives in one server process | Several processes would need a shared registry. The deployment is not described in this exercise |
