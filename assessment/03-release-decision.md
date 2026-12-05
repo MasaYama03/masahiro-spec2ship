@@ -8,7 +8,7 @@
 
 At the first tag, `v1.0.0`, two P1 findings were open (AUD-06 and AUD-18) and the honest call was **blocked**. Both are now fixed and locked by checks that failed first. While reviewing the rest of the audio path before this call, I found and fixed a third P1 (AUD-21). No P0 or P1 finding is open, and all automated checks pass.
 
-The brief says to block on a real data or logic risk, or to ship with the risk disclosed, a named owner and an explicit acceptance. The remaining risks are not known defects. They are things the checks cannot see, so I am shipping with them disclosed.
+The brief says to block on a real data or logic risk, or to ship with the risk disclosed, a named owner and an explicit acceptance. Every P0 and P1 I identified is fixed. What remains is accepted and documented: the open P2 and P3 findings, which are known defects (for example AUD-23), and the things the checks cannot see, such as the audio path running with real audio. I am shipping with them disclosed.
 
 ## What the gate checks
 
