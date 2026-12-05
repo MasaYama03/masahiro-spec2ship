@@ -66,6 +66,36 @@ RSpec.describe AudioWebSocketMiddleware do
     expect(timers).to be_empty
   end
 
+  it 'does not end the session when the grace period of a closed socket expires while a new connection runs' do
+    allow(Thread).to receive(:new) { |&block| block.call }
+    allow(EM).to receive(:schedule) { |&block| block.call }
+    allow(Sessions::EndHandler).to receive(:new).and_return(instance_double(Sessions::EndHandler, call: nil))
+    session.update_columns(status: 'active', ended_at: nil, end_reason: nil)
+    first_ws, = new_socket
+    second_ws, = new_socket
+    first_state = open_connection(first_ws)
+    middleware.send(:handle_browser_close, close_event, first_ws, first_state, session.id.to_s)
+    open_connection(second_ws)
+
+    timers.each(&:call)
+
+    expect(Sessions::EndHandler).not_to have_received(:new)
+  end
+
+  it 'ends the session when the grace period expires and nobody reconnected (control)' do
+    allow(Thread).to receive(:new) { |&block| block.call }
+    allow(EM).to receive(:schedule) { |&block| block.call }
+    allow(Sessions::EndHandler).to receive(:new).and_return(instance_double(Sessions::EndHandler, call: nil))
+    ws, = new_socket
+    state = open_connection(ws)
+    state.session.update_columns(status: 'active')
+    middleware.send(:handle_browser_close, close_event, ws, state, session.id.to_s)
+
+    timers.each(&:call)
+
+    expect(Sessions::EndHandler).to have_received(:new)
+  end
+
   it 'still schedules the grace timer when a single connection closes (control)' do
     ws, = new_socket
     state = open_connection(ws)
