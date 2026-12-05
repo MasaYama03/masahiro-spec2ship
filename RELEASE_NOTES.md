@@ -1,5 +1,31 @@
 # Release notes
 
+## v1.0.2: status RELEASABLE, risks accepted
+
+`v1.0.1` is superseded: it shipped with two data-integrity findings that I had rated P2 and that are P1 under the brief's rule. Use `v1.0.2`. The decision and the risks accepted are in [`assessment/03-release-decision.md`](assessment/03-release-decision.md).
+
+### What this version claims to deliver
+
+Everything in v1.0.1, plus:
+
+- A half-spoken sentence is no longer lost when the model connection closes or the client is replaced during a reconnect (AUD-22). Buffered text is handed over as a turn first.
+- A second connection on the same interview now replaces the first instead of colliding on the turn number (AUD-19). The older socket is told with the code `replaced`. A session is no longer ended by a grace timer when its candidate has come back.
+
+### Known issues, open at this tag
+
+| ID | Severity | Summary |
+|---|---|---|
+| AUD-23 | P2 | No global event-loop error handler for socket callbacks |
+| AUD-24 | P2 | A dependency scan of the API reports known advisories (2 critical, 26 high), and Rails 7.0 is no longer maintained. The web scan is clean |
+| AUD-12 | P2 | The tenant is taken from an unverified claim on routes without a token |
+| AUD-08 to AUD-11, AUD-13, AUD-20 | P2 / P3 | See the assessment |
+
+The audio path was read in full but not run with real audio or a real model. The registry that replaces a connection lives in one server process. The web does not yet show `transcript_save_failed`, `replaced` or the `auto_advanced` flag.
+
+### Changes to know before upgrading
+
+None: no migration.
+
 ## v1.0.1: status RELEASABLE, risks accepted
 
 The release gate for this tag should report **releasable**: all automated checks pass and no P0 or P1 finding is open. The decision, the risks accepted and their owner are in [`assessment/03-release-decision.md`](assessment/03-release-decision.md).

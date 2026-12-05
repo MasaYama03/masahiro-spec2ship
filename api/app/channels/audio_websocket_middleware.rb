@@ -13,6 +13,9 @@ class AudioWebSocketMiddleware
   PROACTIVE_RECONNECT_AFTER = ENV.fetch('PROACTIVE_RECONNECT_AFTER', 510).to_i
   PROACTIVE_RECONNECT_JITTER = 30  # randomise to avoid thundering herd
 
+  CONNECTIONS = {}
+  CONNECTIONS_LOCK = Mutex.new
+
   TRANSCRIPT_SAVE_ATTEMPTS = 3
   TRANSCRIPT_SAVE_RETRY_DELAY = 0.2 # seconds, multiplied by the attempt number
 
@@ -59,6 +62,7 @@ class AudioWebSocketMiddleware
     end
 
     state.session = session
+    register_connection(session.id, browser_ws, state)
     connect_to_gemini(browser_ws, state)
   rescue StandardError => e
     Rails.logger.error("[AudioWS] Exception in on:open: #{e.class}: #{e.message}\n#{e.backtrace.first(5).join("\n")}")
@@ -97,9 +101,45 @@ class AudioWebSocketMiddleware
     Rails.logger.info("[AudioWS] Browser disconnected: session=#{session_id} code=#{event.code}")
     state.browser_disconnected_at = Time.current
     state.proactive_reconnect_timer&.cancel
+    unregister_connection(session_id, state)
+
+    # A replaced connection was abandoned on purpose; ending the session now would cut the new one off.
+    return if state.replaced
 
     # Keep Gemini alive during grace period in case candidate reconnects via page refresh.
     schedule_graceful_end(browser_ws, state)
+  end
+
+  # One live connection per session: two would collide on the turn number and run two model sessions
+  # (AUD-19). The registry lives in this process; several processes would need a shared one.
+  def register_connection(session_id, browser_ws, state)
+    previous = CONNECTIONS_LOCK.synchronize do
+      CONNECTIONS[session_id.to_s].tap { CONNECTIONS[session_id.to_s] = { ws: browser_ws, state: state } }
+    end
+    replace_connection(previous, session_id) if previous
+  end
+
+  def replace_connection(previous, session_id)
+    Rails.logger.warn("[AudioWS] Connection replaced by a newer one (session=#{session_id})")
+    old_state = previous[:state]
+    old_state.replaced = true
+    [old_state.proactive_reconnect_timer, old_state.graceful_end_timer,
+     old_state.time_ceiling_timer, old_state.coverage_end_timer].each { |timer| timer&.cancel }
+    send_json(previous[:ws], type: 'error', code: 'replaced',
+                             message: 'This interview was opened in another window.', recoverable: false)
+    previous[:ws].close
+    old_state.gemini_client&.supersede!(flush: false)
+    old_state.gemini_client&.close
+  end
+
+  def connection_registered?(session_id)
+    CONNECTIONS_LOCK.synchronize { CONNECTIONS.key?(session_id.to_s) }
+  end
+
+  def unregister_connection(session_id, state)
+    CONNECTIONS_LOCK.synchronize do
+      CONNECTIONS.delete(session_id.to_s) if CONNECTIONS[session_id.to_s]&.dig(:state).equal?(state)
+    end
   end
 
   def connect_to_gemini(browser_ws, state)
@@ -516,6 +556,8 @@ class AudioWebSocketMiddleware
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
           next if state.session.reload.ended?
+          # The candidate came back (page refresh): a newer connection runs, so the session goes on.
+          next if connection_registered?(state.session.id)
 
           Rails.logger.info("[AudioWS] Grace period expired — ending session #{state.session.id}")
           Sessions::EndHandler.new(state.session).call(reason: 'error')
@@ -817,7 +859,7 @@ class AudioWebSocketMiddleware
                   :graceful_end_timer, :time_ceiling_timer,
                   :coverage_end_timer, :coverage_pending,
                   :last_ai_turn_ends_with_question, :wrap_up_injected,
-                  :waiting_for_candidate_response
+                  :waiting_for_candidate_response, :replaced
 
     def initialize
       @turn_counter = 0

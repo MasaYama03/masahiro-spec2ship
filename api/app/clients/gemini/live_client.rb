@@ -123,7 +123,14 @@ module Gemini
     end
 
     # Silences callbacks before this client is replaced on GoAway reconnect, preventing event bleed.
-    def supersede!
+    # flush: false drops buffered text, for a connection that was abandoned for another one.
+    def supersede!(flush: true)
+      if flush
+        flush_input_buffer
+        flush_output_buffer
+      end
+      @input_text_buffer = +''
+      @output_text_buffer = +''
       @superseded = true
       @inactivity_timer&.cancel
       @gate_timer&.cancel
@@ -139,6 +146,11 @@ module Gemini
 
     def handle_ws_close(event)
       @connected = false
+      # Text still in the buffers belongs to a turn that will never complete; keep it (AUD-22).
+      unless @superseded
+        flush_input_buffer
+        flush_output_buffer
+      end
       Rails.logger.info("[Gemini::LiveClient] Connection closed: code=#{event.code} reason=#{event.reason} superseded=#{@superseded}")
       # Skip on_close for superseded clients to avoid duplicate reconnect from the replaced instance.
       @on_close&.call(code: event.code, reason: event.reason) unless @superseded
