@@ -34,6 +34,7 @@ Open and not blocking: AUD-08 to AUD-13 and AUD-19 to AUD-23 (P2 and P3).
 | Background jobs and the audio sockets run without a tenant scope | By design. Each works from a session id it already holds. Changing it touches the audio path, which has few tests |
 | AUD-22 and AUD-23 are open | Each needs a rare condition (a connection closing mid-sentence, a corrupt message) and is not seen in a normal interview |
 | The web does not yet show `transcript_save_failed` or the `auto_advanced` flag | The server sends and stores them. The screens ignore them until the web is updated |
+| The API dependencies have known advisories (AUD-24), among them a critical one in `websocket-driver`, which the audio socket uses, and Rails 7.0 is no longer maintained | Rated P2: a weakness in a library, not wrong behaviour of this code, so it does not meet the brief's P1. Not fixed here: the safe update and a Rails upgrade need their own testing, and the web scan is clean. If the owner rates it P1, the release must be re-decided |
 | Skills that were already stored before the AUD-06 migration are not flagged | The data does not record which were promoted |
 
 ## Who owns the risk
@@ -41,6 +42,7 @@ Open and not blocking: AUD-08 to AUD-13 and AUD-19 to AUD-23 (P2 and P3).
 | Item | Owner |
 |---|---|
 | The decision to ship, and the acceptance of the risks above | The repository owner, MasaYama03 |
+| Updating the API gems and planning the Rails upgrade (AUD-24) | The platform engineering team, as the next step |
 | Running the audio path with a real model, AUD-22 and AUD-23 | The platform engineering team, as the next step |
 | Showing the new messages in the web | The web team, as the next step |
 
