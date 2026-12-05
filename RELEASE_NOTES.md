@@ -1,0 +1,41 @@
+# Release notes
+
+## v1.0.0: status BLOCKED
+
+The release gate for this tag reports **blocked**. The reasons are in [`assessment/03-release-decision.md`](assessment/03-release-decision.md). The notes below say what this version claims to deliver, so the claim can be checked against that decision.
+
+### What this version claims to deliver
+
+The platform with the defects found in the assessment ([`assessment/01-audit.md`](assessment/01-audit.md)) fixed where they could be fixed without a product decision, and with a quality net around it.
+
+**Fixed**
+- The production environment now loads, and the application loads with eager loading on.
+- Login takes the organisation from the user's own record. The header sent by the client no longer chooses it, and a user without an organisation cannot log in.
+- Portfolio, rating, export and fit/gap lookups are limited to the caller's organisation. A web request with no organisation sees no rows.
+- The fit/gap table shows the required level and marks human overrides.
+- Portfolio confidence is computed from the interview coverage instead of being taken from the model.
+- A level the model returns that cannot be read fails the generation instead of being stored as level 1. Saving is one transaction, and an assessor's override survives a repeated run.
+- The discovered skills card shows L1 to L5 and calls only high confidence confirmed.
+
+**Added**
+- A workflow gate: pull request template, linked spec with acceptance criteria and design plan, and a required test, checked on every pull request.
+- CI on every push and pull request: API specs on PostgreSQL and Redis, web tests, type check and build.
+- A release gate on version tags that reports releasable or blocked.
+
+### Known issues, open at this tag
+
+| ID | Severity | Summary |
+|---|---|---|
+| AUD-06 | P1 | A skill can be marked covered after four probes without evidence being judged |
+| AUD-18 | P1 | A failed transcript save is only logged and the turn is lost |
+| AUD-12 | P2 | The tenant is taken from an unverified claim on routes without a token |
+| AUD-08 to AUD-11, AUD-13, AUD-19, AUD-20 | P2 / P3 | See the assessment |
+
+Background jobs and the audio sockets run without a tenant scope by design. The Gemini live client, reconnection and coverage injection were not reviewed.
+
+### Changes to know before upgrading
+
+- A migration adds `users.tenant_id`. Existing users are assigned the first organisation, the one the old login fell back to. Check each user's organisation after migrating.
+- Login ignores `X-Tenant-Scheme`.
+- Production refuses to start without `GEMINI_API_KEY`, `GEMINI_LIVE_MODEL`, `GEMINI_FLASH_MODEL` and `GEMINI_PRO_MODEL`.
+- Portfolio generation can now fail with a message naming the skill when the model returns a level that cannot be read. It can be regenerated.
