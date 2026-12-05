@@ -1,8 +1,10 @@
-# 03. Release decision for v1.0.0
+# 03. Release decision
 
 ## Decision
 
-**Blocked.** Version `v1.0.0` must not be shipped to a client in its current state.
+**Blocked.** Versions `v1.0.0` and `v1.0.1` must not be shipped to a client in their current state.
+
+At `v1.0.0` two P1 findings were open (AUD-06 and AUD-18). AUD-18 was fixed afterwards and is part of `v1.0.1`; AUD-06 is still open, so the decision does not change. The tables below describe `v1.0.0` as tagged.
 
 The tag, the release notes and the release gate exist. The gate reports the version as blocked, and I agree with it.
 
@@ -41,8 +43,7 @@ What was fixed and proven red to green is in `02-quality-system.md`.
 Do not ship. Ship a later version when:
 
 1. The product owner decides when a skill counts as covered (resolves AUD-09), and AUD-06 is fixed to match, with a test.
-2. A transcript turn that cannot be saved is surfaced, not only logged (AUD-18), with a test.
-3. The audio path is reviewed and covered by tests, at least for reconnection and ending a session.
+2. The audio path is reviewed and covered by tests, at least for reconnection and ending a session.
 
 Then tag the next version. The gate will turn green by itself when the table no longer shows an open P0 or P1 and the checks pass.
 
@@ -56,7 +57,7 @@ This version is not shipping, so no risk is being accepted. If someone decides t
 |---|---|
 | The decision to ship or not, and any risk acceptance | The repository owner, who cuts the release |
 | The rule for "covered" (AUD-06, AUD-09) | The product owner of the platform |
-| Transcript handling and the audio path (AUD-18, audio review) | The platform engineering team |
+| The audio path review and tests | The platform engineering team |
 
 These are roles, not named people: the case study has no organisation chart. Whoever takes the role needs to confirm it.
 
