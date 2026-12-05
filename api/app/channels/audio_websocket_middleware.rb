@@ -13,6 +13,9 @@ class AudioWebSocketMiddleware
   PROACTIVE_RECONNECT_AFTER = ENV.fetch('PROACTIVE_RECONNECT_AFTER', 510).to_i
   PROACTIVE_RECONNECT_JITTER = 30  # randomise to avoid thundering herd
 
+  TRANSCRIPT_SAVE_ATTEMPTS = 3
+  TRANSCRIPT_SAVE_RETRY_DELAY = 0.2 # seconds, multiplied by the attempt number
+
   SYSTEM_SIGNAL_TOKEN = 'SYS-TC-7x9k'
 
   WRAP_UP_SIGNAL = "[TIME CONTROL:#{SYSTEM_SIGNAL_TOKEN}] { \"wrap_up\": true, \"all_skills_covered\": true }" \
@@ -183,9 +186,12 @@ class AudioWebSocketMiddleware
       # Push DB writes off the EM thread so audio forwarding doesn't stall.
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
-          save_transcript_turn(session, turn_number, 'candidate', text)
-          CoverageAnalyzerWorker.perform_async(session.id, turn_number)
-          refresh_coverage_cache(session, state)
+          if save_transcript_turn(session, turn_number, 'candidate', text)
+            CoverageAnalyzerWorker.perform_async(session.id, turn_number)
+            refresh_coverage_cache(session, state)
+          else
+            notify_transcript_save_failed(browser_ws, 'candidate', turn_number)
+          end
         end
       rescue StandardError => e
         Rails.logger.error("[AudioWS] Thread crashed (input transcription): #{e.class}: #{e.message}")
@@ -233,7 +239,8 @@ class AudioWebSocketMiddleware
 
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
-          save_transcript_turn(session, turn_number, 'ai', text)
+          saved = save_transcript_turn(session, turn_number, 'ai', text)
+          notify_transcript_save_failed(browser_ws, 'ai', turn_number) unless saved
         end
       rescue StandardError => e
         Rails.logger.error("[AudioWS] Thread crashed (output transcription): #{e.class}: #{e.message}")
@@ -646,16 +653,32 @@ class AudioWebSocketMiddleware
     Rails.logger.error("[AudioWS] Coverage cache refresh failed: #{e.message}")
   end
 
+  # Returns true when the turn is stored (or already was), false when every attempt failed.
+  # A brief database failure is common, so retry before giving up; a lost turn must never be silent
+  # because the portfolio and the coverage are built from the transcript.
   def save_transcript_turn(session, turn_number, speaker, text)
-    session.transcript_turns.create!(
-      turn_number: turn_number,
-      speaker: speaker,
-      text: text
-    )
-  rescue ActiveRecord::RecordNotUnique
-    # Duplicate turn — skip silently (idempotent)
-  rescue StandardError => e
-    Rails.logger.error("[AudioWS] Failed to save transcript turn: #{e.message}")
+    attempts = 0
+    begin
+      attempts += 1
+      session.transcript_turns.create!(turn_number: turn_number, speaker: speaker, text: text)
+      true
+    rescue ActiveRecord::RecordNotUnique
+      true # duplicate turn: already stored, idempotent
+    rescue StandardError => e
+      if attempts < TRANSCRIPT_SAVE_ATTEMPTS
+        sleep(TRANSCRIPT_SAVE_RETRY_DELAY * attempts)
+        retry
+      end
+      Rails.logger.error("[AudioWS] Transcript turn LOST (session=#{session.id} turn=#{turn_number} "                          "speaker=#{speaker}) after #{attempts} attempts: #{e.class}: #{e.message}")
+      false
+    end
+  end
+
+  # Runs on a worker thread, so hand the send to the event loop.
+  def notify_transcript_save_failed(browser_ws, speaker, turn_number)
+    EM.schedule do
+      send_json(browser_ws, type: 'transcript_save_failed', speaker: speaker, turn_number: turn_number)
+    end
   end
 
   def check_time_ceiling(session, state, browser_ws)

@@ -20,11 +20,11 @@ RSpec.describe AudioWebSocketMiddleware do
 
   def fail_next(times)
     calls = 0
-    allow_any_instance_of(TranscriptTurn).to receive(:save!).and_wrap_original do |original, *args|
+    allow_any_instance_of(TranscriptTurn).to receive(:save!).and_wrap_original do |original, *args, **options|
       calls += 1
       raise ActiveRecord::StatementInvalid, 'connection lost' if calls <= times
 
-      original.call(*args)
+      original.call(*args, **options)
     end
   end
 
