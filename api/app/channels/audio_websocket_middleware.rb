@@ -132,6 +132,10 @@ class AudioWebSocketMiddleware
     old_state.gemini_client&.close
   end
 
+  def connection_registered?(session_id)
+    CONNECTIONS_LOCK.synchronize { CONNECTIONS.key?(session_id.to_s) }
+  end
+
   def unregister_connection(session_id, state)
     CONNECTIONS_LOCK.synchronize do
       CONNECTIONS.delete(session_id.to_s) if CONNECTIONS[session_id.to_s]&.dig(:state).equal?(state)
@@ -552,6 +556,8 @@ class AudioWebSocketMiddleware
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
           next if state.session.reload.ended?
+          # The candidate came back (page refresh): a newer connection runs, so the session goes on.
+          next if connection_registered?(state.session.id)
 
           Rails.logger.info("[AudioWS] Grace period expired — ending session #{state.session.id}")
           Sessions::EndHandler.new(state.session).call(reason: 'error')

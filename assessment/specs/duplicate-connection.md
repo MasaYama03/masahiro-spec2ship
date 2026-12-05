@@ -17,6 +17,12 @@ The newest connection for a session now replaces the older one. The older browse
 - Given a connection that was replaced
 - When the second connection is running
 - Then the first model client is closed
+- Given a socket that closed and a new connection for the same session
+- When the grace period of the closed socket expires
+- Then the session is not ended
+- Given a socket that closed and nobody reconnected
+- When the grace period expires
+- Then the session is ended as before
 - Given a single connection that closes
 - When no other connection replaced it
 - Then the grace timer is scheduled as before
