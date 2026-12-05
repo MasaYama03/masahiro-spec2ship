@@ -1,10 +1,31 @@
 # Release notes
 
-## v1.0.1: status BLOCKED
+## v1.0.1: status RELEASABLE, risks accepted
 
-Still blocked by AUD-06 (see [`assessment/03-release-decision.md`](assessment/03-release-decision.md)). One change since v1.0.0:
+The release gate for this tag should report **releasable**: all automated checks pass and no P0 or P1 finding is open. The decision, the risks accepted and their owner are in [`assessment/03-release-decision.md`](assessment/03-release-decision.md).
 
-- A transcript turn that cannot be saved is no longer lost silently (AUD-18). The save is retried three times. If it still fails, the failure is logged with the session and turn number, no coverage analysis is queued for that turn, and the browser receives a `transcript_save_failed` message. How the screen shows that message is not part of this change.
+### What this version claims to deliver
+
+Everything in v1.0.0, plus three fixes found by the audit and locked by checks that failed first:
+
+- A transcript turn that cannot be saved is no longer lost silently (AUD-18). The save is retried three times. If it still fails, the failure is logged, no coverage analysis is queued for that turn, and the browser receives a `transcript_save_failed` message.
+- A skill the worker promotes to covered without anyone judging the evidence is flagged `auto_advanced`, and the portfolio reports at most medium confidence for it (AUD-06). The way an interview ends is unchanged.
+- A closing phrase in the model's text no longer ends the interview by itself (AUD-21). It is trusted only after all skills are covered, a wrap-up was injected, or a time warning of one minute or less was sent.
+
+### Known issues, open at this tag
+
+| ID | Severity | Summary |
+|---|---|---|
+| AUD-22 | P2 | A half-spoken sentence can be lost when the model connection closes mid-turn |
+| AUD-23 | P2 | No global event-loop error handler for socket callbacks |
+| AUD-12 | P2 | The tenant is taken from an unverified claim on routes without a token |
+| AUD-08 to AUD-11, AUD-13, AUD-19, AUD-20 | P2 / P3 | See the assessment |
+
+The audio path was read in full but not run with real audio or a real model. Background jobs and the audio sockets run without a tenant scope by design. The web does not yet show `transcript_save_failed` or the `auto_advanced` flag.
+
+### Changes to know before upgrading
+
+- A migration adds `coverage_maps.auto_advanced` (default false). Rows from before the migration are not flagged.
 
 ## v1.0.0: status BLOCKED
 
