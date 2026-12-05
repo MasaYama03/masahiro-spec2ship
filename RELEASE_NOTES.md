@@ -18,6 +18,7 @@ Everything in v1.0.0, plus three fixes found by the audit and locked by checks t
 |---|---|---|
 | AUD-22 | P2 | A half-spoken sentence can be lost when the model connection closes mid-turn |
 | AUD-23 | P2 | No global event-loop error handler for socket callbacks |
+| AUD-24 | P2 | A dependency scan of the API reports known advisories (2 critical, 26 high), and Rails 7.0 is no longer maintained. The web scan is clean. Found after this tag |
 | AUD-12 | P2 | The tenant is taken from an unverified claim on routes without a token |
 | AUD-08 to AUD-11, AUD-13, AUD-19, AUD-20 | P2 / P3 | See the assessment |
 
