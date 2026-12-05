@@ -1,5 +1,11 @@
 # Release notes
 
+## v1.0.1: status BLOCKED
+
+Still blocked by AUD-06 (see [`assessment/03-release-decision.md`](assessment/03-release-decision.md)). One change since v1.0.0:
+
+- A transcript turn that cannot be saved is no longer lost silently (AUD-18). The save is retried three times. If it still fails, the failure is logged with the session and turn number, no coverage analysis is queued for that turn, and the browser receives a `transcript_save_failed` message. How the screen shows that message is not part of this change.
+
 ## v1.0.0: status BLOCKED
 
 The release gate for this tag reports **blocked**. The reasons are in [`assessment/03-release-decision.md`](assessment/03-release-decision.md). The notes below say what this version claims to deliver, so the claim can be checked against that decision.

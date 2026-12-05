@@ -10,7 +10,7 @@ The platform is a Rails API and a React web app that run an audio interview, bui
 
 Behind all three is one cause: **nothing required a change to carry a spec, acceptance criteria or a test** (AUD-05). The quality net in `02-quality-system.md` addresses that cause. The release call is in `03-release-decision.md`.
 
-**Ship line.** Every P0 and P1 item is fixed except two: AUD-06 (a skill can be marked covered without evidence) and AUD-18 (a transcript turn can be lost silently). Both are P1 by the brief's definitions and neither could be fixed without a product decision, so **this version is blocked**. Also open: P2 and P3 items, one stated limit on tenant isolation (background jobs and the audio sockets run unscoped by design), and an audio path that was only partly reviewed. The release decision is in `03-release-decision.md`.
+**Ship line.** Every P0 and P1 item is fixed except one: AUD-06 (a skill can be marked covered without evidence). It is P1 by the brief's definitions and cannot be fixed without a product decision, so **this version is blocked**. AUD-18 (a transcript turn lost silently) was open at v1.0.0 and is fixed after it. Also open: P2 and P3 items, one stated limit on tenant isolation (background jobs and the audio sockets run unscoped by design), and an audio path that was only partly reviewed. The release decision is in `03-release-decision.md`.
 
 ## How to read the table
 
@@ -38,7 +38,7 @@ Behind all three is one cause: **nothing required a change to carry a spec, acce
 | AUD-09 | P2 | SPEC | spec | The two product documents contradict each other on discovered skills: the initial probe count is 1 in one and 0 in the other. One also contradicts itself: a 45-minute limit but timestamps at 0:51 and 1:08, and "all covered" at 38:00 before them. | No acceptance data can say which behaviour is right; code follows one document by guess. | Document comparison. | Open (needs a decision from the product owner) |
 | AUD-10 | P2 | BUILD | api | On override, the fit/gap report is destroyed first and rebuilt in an asynchronous job. If the job fails the report is gone until the UI triggers it again. | The report disappears for a while and looks as if it never existed. | *Read from code.* `portfolio_skills_controller.rb`. | Open |
 | AUD-11 | P2 | BUILD | config | A `VITE_DEV_TOKEN` falls back to a credential in the web bundle if set at build time; the token is kept in `localStorage`; the sample config allows any origin; the container runs as root; one HMAC secret is shared with another system. | A deployment mistake leaks an admin token; compromise of one system brings down the other. | *Read from code.* `authAtom.ts`, `application.yml.sample`, `Dockerfile`, `json_web_token.rb`. | Open |
-| AUD-18 | P1 | BUILD | api, data | In the audio socket, saving a transcript turn swallows every error except a duplicate: a failed save is only logged and the turn is lost. The portfolio and the coverage are later built from the transcript. Rated P1 by the brief's rule that any data-integrity issue is at least P1, although it needs a database failure during an interview. | A turn can go missing without any sign; the portfolio then looks complete but rests on an incomplete interview. | *Read from code.* `audio_websocket_middleware.rb` `save_transcript_turn`. Not reproduced. | **Open: blocks the release.** Fix needs a product decision on how an incomplete transcript is shown |
+| AUD-18 | P1 | BUILD | api, data | In the audio socket, saving a transcript turn swallows every error except a duplicate: a failed save is only logged and the turn is lost. The portfolio and the coverage are later built from the transcript. Rated P1 by the brief's rule that any data-integrity issue is at least P1, although it needs a database failure during an interview. | A turn can go missing without any sign; the portfolio then looks complete but rests on an incomplete interview. | *Read from code.* `audio_websocket_middleware.rb` `save_transcript_turn`. Not reproduced. | Fixed (801ac3f red, 8033b14 green). A save is retried three times; if it still fails the turn is logged with session and turn number, no coverage analysis is queued for it, and the browser gets `transcript_save_failed`. How the screen shows that message is not part of this change |
 | AUD-19 | P2 | BUILD | api | Nothing stops two connections on the same invite token. Each takes its turn counter from the database at connect time, so concurrent connections can collide on the unique turn number, and the second turn is dropped silently by the duplicate rule above. Two model sessions would also run. | Two open tabs could duplicate cost and lose turns. | *Read from code.* Not reproduced. | Open |
 | AUD-20 | P3 | BUILD | api | The invite token travels in the socket address query string, so it can appear in server and proxy logs. | A token in a log is a credential in a log. | *Read from code.* | Open |
 | AUD-13 | P3 | BUILD | docs | READMEs disagree: the API README refers to a sibling folder that does not exist; the web README names a different API port than `.env.example` and the root README. | Confusing onboarding. | READMEs, `.env.example`. | Open |
@@ -59,9 +59,10 @@ Behind all three is one cause: **nothing required a change to carry a spec, acce
 - AUD-01 (tenant from the user's own record) and AUD-02 (scope fails closed for web requests).
 - AUD-14 and AUD-15 (production must start).
 - AUD-03, AUD-04, AUD-04b and AUD-07 (screens and stored data agree with the API and the interview, and no human decision is lost), each with a check that keeps them closed.
+- AUD-18 (a transcript turn that cannot be saved is retried, then surfaced).
 - AUD-05 turned into a gate (linked spec, acceptance criteria, required test).
 
-**Open and blocking at the time of writing:** AUD-06 and AUD-18.
+**Open and blocking at the time of writing:** AUD-06.
 
 **Stated limit, not hidden:** background jobs and the audio sockets run without a tenant scope. Changing that touches the audio interview path, which has no tests; it is owned by the platform team and should be done together with tests for that path.
 
@@ -69,7 +70,7 @@ Behind all three is one cause: **nothing required a change to carry a spec, acce
 
 ## What I did not check
 
-- The audio WebSocket path was reviewed in part. **Read and covered by tests:** who may open a connection (AUD-18 to AUD-20 came from this read). **Read, not tested:** transcript saving, the time ceiling timers, the end-session message. **Not read:** the Gemini Live client, reconnection and resumption logic, coverage injection, and `coverage_websocket_middleware.rb`. No real audio or model was used.
+- The audio WebSocket path was reviewed in part. **Read and covered by tests:** who may open a connection (AUD-18 to AUD-20 came from this read). **Read, not tested:** the time ceiling timers, the end-session message. **Not read:** the Gemini Live client, reconnection and resumption logic, coverage injection, and `coverage_websocket_middleware.rb`. No real audio or model was used.
 - Session lifecycle handlers, assessment and vacancy input validation, the system prompt compiler (prompt injection through assessor input), and PDF export.
 - Foreign keys, constraints and indexes against query patterns, except where named above.
 - Dependency audit (`bundle audit`, `npm audit` for known advisories): not run; only the lock file was added.
